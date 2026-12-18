@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Socket or Servo: plug in or fill up?</title>
+<meta name="claude:search" content="Socket or Servo is a plug-in hybrid (PHEV) calculator. Pick your car, enter petrol and charging prices and your battery level, and it says whether to plug in or run on petrol, with the savings and break-even charging price. Presets for popular Australian PHEVs. Also finds nearby EV chargers and petrol stations. Mobile friendly.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#00a870">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Socket or Servo">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f2f5f7;--card:#fff;--text:#12202a;--muted:#62727e;--line:#dde4e9;--plug:#00a870;--pump:#f08a00;--field:#f2f5f7;--good:#e3f7ef;--warn:#fff1dc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1419;--card:#16212a;--text:#eaf1f5;--muted:#8fa2af;--line:#243441;--plug:#2de3a6;--pump:#ffb02e;--field:#0d1419;--good:#0f3a2e;--warn:#3d2c0c}}
+:root[data-theme="dark"]{--bg:#0d1419;--card:#16212a;--text:#eaf1f5;--muted:#8fa2af;--line:#243441;--plug:#2de3a6;--pump:#ffb02e;--field:#0d1419;--good:#0f3a2e;--warn:#3d2c0c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+header{background:linear-gradient(135deg,#00a870,#0a6c8c);color:#fff;padding:18px 16px 52px;text-align:center}
+header h1{margin:0;font-size:1.85rem;letter-spacing:-.02em}
+header h1 span{color:#ffd35c}
+header p{margin:4px 0 0;opacity:.92;font-size:.92rem}
+main{max-width:520px;margin:-38px auto 0;padding:0 14px 28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+h2{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.full{grid-column:1/-1}
+label{display:block;font-size:.8rem;color:var(--muted);font-weight:600}
+input,select{width:100%;margin-top:4px;padding:11px;font-size:1rem;border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--text)}
+input[type=range]{padding:0;accent-color:var(--plug)}
+.hero{border-radius:22px;padding:18px 16px;margin-bottom:14px;text-align:center;border:2px solid var(--plug);background:var(--good)}
+.hero.pump{border-color:var(--pump);background:var(--warn)}
+.hero .ic{font-size:2.6rem;line-height:1}
+.hero b{display:block;font-size:1.65rem;margin-top:4px;letter-spacing:-.02em}
+.hero .big{font-size:2.1rem;font-weight:800;margin:2px 0}
+.hero span{font-size:.9rem}
+.be-pill{display:inline-block;margin-top:10px;padding:5px 12px;border-radius:999px;font-size:.82rem;font-weight:700;background:rgba(0,0,0,.08)}
+@media (prefers-color-scheme:dark){.be-pill{background:rgba(255,255,255,.12)}}
+.bars{margin-top:12px;text-align:left}
+.bar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.85rem}
+.bar i{display:block;height:20px;border-radius:7px;min-width:6px}
+.bar em{font-style:normal;font-weight:700;white-space:nowrap}
+.bar .t{width:46px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{padding:5px 9px;font-size:.75rem;font-weight:600;border-radius:999px;border:1px solid var(--line);background:var(--field);color:var(--text);cursor:pointer}
+.chip:active{transform:scale(.97)}
+.chip.active{border-color:var(--plug);background:var(--good);color:var(--text)}
+.seg{display:flex;gap:6px;margin-bottom:12px}
+.seg button{flex:1;padding:7px 4px;font-size:.8rem;font-weight:600;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--text);cursor:pointer}
+.seg button.active{background:var(--plug);color:#04281d;border-color:var(--plug)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+td{padding:8px 0;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.note{font-size:.78rem;color:var(--muted)}
+.linkbtn{background:none;border:0;color:var(--plug);font-size:.75rem;font-weight:700;cursor:pointer;padding:0}
+.btns{display:flex;gap:8px;margin-top:10px}
+.btns button{flex:1;padding:11px 6px;font-size:.95rem;font-weight:700;border:0;border-radius:12px;background:var(--plug);color:#04281d;cursor:pointer}
+.btns button.fuel{background:var(--pump);color:#2b1a00}
+.btns button.alt{background:var(--field);color:var(--text);border:1px solid var(--line)}
+#map{height:340px;border-radius:14px;margin-top:12px;border:1px solid var(--line)}
+.pin{font-size:20px;text-align:center;line-height:30px;background:#fff;border:2px solid var(--plug);border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.pin.fuel{border-color:var(--pump)}
+#fstat{margin-top:8px}
+
+/* motion */
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.92);opacity:.5}60%{transform:scale(1.03)}100%{transform:scale(1);opacity:1}}
+@keyframes bounce{0%,100%{transform:translateY(0)}40%{transform:translateY(-9px) scale(1.12)}}
+@keyframes flow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes zap{0%,86%,100%{transform:none;text-shadow:none}91%{transform:scale(1.2);text-shadow:0 0 16px #ffd35c}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+header{background:linear-gradient(120deg,#00a870,#0a6c8c,#00a870);background-size:220% 220%;animation:flow 14s ease infinite}
+header h1 span{display:inline-block;animation:zap 3s infinite}
+main>.card{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+main>:nth-child(2){animation-delay:.05s}main>:nth-child(3){animation-delay:.1s}main>:nth-child(4){animation-delay:.15s}main>:nth-child(5){animation-delay:.2s}main>:nth-child(6){animation-delay:.25s}main>:nth-child(7){animation-delay:.3s}
+.hero{transition:background .45s,border-color .45s}
+.hero.pop{animation:pop .5s cubic-bezier(.2,.9,.3,1.2)}
+.hero.pop .ic{animation:bounce .7s .1s}
+.bar i{transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.pin{animation:fadein .5s both}
+button{transition:transform .15s,filter .15s,background .2s,border-color .2s}
+button:active{transform:scale(.96)}
+.btns button:hover{filter:brightness(1.08)}
+input,select{transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus{outline:none;border-color:var(--plug);box-shadow:0 0 0 4px rgba(0,168,112,.2)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:8px;border-radius:99px;margin-top:12px;background:linear-gradient(90deg,var(--plug) var(--p,50%),var(--line) var(--p,50%));box-shadow:none}
+input[type=range]:focus{box-shadow:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--plug);box-shadow:0 2px 8px rgba(0,0,0,.3);transition:transform .15s}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--plug);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.pin.pr{font-size:11px;font-weight:800;line-height:20px;border-radius:12px;color:#111}
+.pin.best{border-color:var(--plug);background:#e3f7ef}
+</style>
+</head>
+<body>
+<header><h1>Socket<span>Or</span>Servo</h1><p>Plug in or fill up? Find out in seconds.</p></header>
+<main>
+<div id="verdict" class="hero"></div>
+
+<div class="card">
+<h2>Today's prices</h2>
+<div class="grid">
+<div class="full fuelbox"><label>Fuel your car takes<select id="grade"><option value="91">91 regular</option><option value="95">95 premium</option><option value="98">98 premium</option></select></label>
+<label id="psrcw" hidden>Fuel price source<select id="psrc"><option value="avg">Victorian average (Servo Saver)</option><option value="near">Cheapest nearby</option><option value="own">My own price</option></select></label>
+<div class="note" id="fuelnote"></div>
+<details><summary class="note">Adjust grade price gaps</summary><div class="grid"><label>95 costs more by (c/L)<input id="gap95" type="number" inputmode="decimal" value="20"></label><label>98 costs more by (c/L)<input id="gap98" type="number" inputmode="decimal" value="30"></label></div></details></div>
+<label>91 petrol ($/L)<input id="fuel" type="number" inputmode="decimal" step="0.01" value="2.00">
+<div class="chips" data-target="fuel">
+  <button type="button" class="chip" data-val="1.85">$1.85</button>
+  <button type="button" class="chip" data-val="2.05">$2.05</button>
+  <button type="button" class="chip" data-val="2.25">$2.25</button>
+</div>
+</label>
+<label>Charging ($/kWh)<input id="kwh" type="number" inputmode="decimal" step="0.01" value="0.45">
+<div class="chips" data-target="kwh">
+  <button type="button" class="chip" data-val="0.05">Solar 5¢</button>
+  <button type="button" class="chip" data-val="0.08">Off-pk 8¢</button>
+  <button type="button" class="chip" data-val="0.30">Home 30¢</button>
+  <button type="button" class="chip" data-val="0.45">AC 45¢</button>
+  <button type="button" class="chip" data-val="0.65">DC 65¢</button>
+</div>
+</label>
+<label>Session fee ($)<input id="fee" type="number" inputmode="decimal" step="0.01" value="0"></label>
+<label>Charger power (kW)<input id="kw" type="number" inputmode="decimal" step="0.5" value="7"></label>
+</div>
+</div>
+
+<div class="card">
+<h2>Battery level</h2>
+<div class="grid">
+<label class="full">Now: <b id="socv"></b>%<input id="soc" type="range" min="0" max="100" value="20"></label>
+<label class="full">Charge up to: <b id="tgtv"></b>%<input id="tgt" type="range" min="0" max="100" value="80"></label>
+</div>
+</div>
+
+<div class="card">
+<h2><span>Your car</span><button type="button" class="linkbtn" id="resetCar" hidden>Reset preset</button></h2>
+<div class="seg" id="driveMode">
+  <button type="button" data-mode="city">City</button>
+  <button type="button" data-mode="mixed" class="active">Mixed</button>
+  <button type="button" data-mode="hwy">Highway</button>
+</div>
+<div class="grid">
+<label class="full">Choose car<select id="car">
+  <option value="denza">Denza B5 Leopard (your car)</option>
+  <option value="shark">BYD Shark 6</option>
+  <option value="ranger">Ford Ranger PHEV</option>
+  <option value="cannon">GWM Cannon Alpha PHEV</option>
+  <option value="cannonhi4t">GWM Cannon Hi4-T PHEV</option>
+  <option value="sealion6">BYD Sealion 6 (18.3 kWh)</option>
+  <option value="sealion6x">BYD Sealion 6 Extended (26.6 kWh)</option>
+  <option value="sealion8">BYD Sealion 8 DM-i FWD (19 kWh)</option>
+  <option value="sealion8p">BYD Sealion 8 DM-p AWD (35.6 kWh)</option>
+  <option value="outlander">Mitsubishi Outlander PHEV (2026)</option>
+  <option value="rav4">Toyota RAV4 PHEV</option>
+  <option value="haval">GWM Haval H6 PHEV (19.1 kWh)</option>
+  <option value="havalgt">GWM Haval H6 GT PHEV (35.4 kWh)</option>
+  <option value="havalh7">GWM Haval H7 PHEV</option>
+  <option value="tank300">GWM Tank 300 Hi4-T PHEV</option>
+  <option value="tank500">GWM Tank 500 Hi4-T PHEV</option>
+  <option value="jaecooj7">Jaecoo J7 SHS (Super Hybrid)</option>
+  <option value="tiggo7">Chery Tiggo 7 Super Hybrid</option>
+  <option value="tiggo8">Chery Tiggo 8 Super Hybrid</option>
+  <option value="starray">Geely Starray EM-i</option>
+  <option value="custom">Custom / other car</option>
+</select></label>
+<div class="full note" id="carnote"></div>
+<label>Battery (kWh)<input id="cap" type="number" inputmode="decimal" step="0.1" value="20"></label>
+<label>Charging losses (%)<input id="loss" type="number" inputmode="decimal" value="10"></label>
+<label>Electric use (kWh/100 km)<input id="eff" type="number" inputmode="decimal" step="0.1" value="20"></label>
+<label>Engine use (L/100 km)<input id="lpk" type="number" inputmode="decimal" step="0.1" value="7"></label>
+</div>
+</div>
+
+<div class="card"><h2>The numbers</h2><table id="rows"></table></div>
+
+<div class="card"><h2>Find chargers &amp; fuel</h2>
+<label>Suburb or address<input id="place" type="search" placeholder="e.g. Elwood VIC"></label>
+<div id="plist"></div>
+<div class="btns"><button id="bc">⚡ Chargers</button><button id="bf" class="fuel">⛽ Fuel</button><button id="bh" class="alt">📍 Near me</button></div>
+<button id="bo" style="width:100%;margin-top:8px;padding:10px;border-radius:12px;font-weight:700;font-size:.95rem;background:var(--field);color:var(--text);border:1px solid var(--line);cursor:pointer">🗺️ Live charger map (Open Charge Map)</button>
+<iframe id="ocm" hidden title="Open Charge Map" allow="geolocation" style="width:100%;height:420px;border:0;border-radius:14px;margin-top:12px"></iframe>
+<div id="map" hidden></div>
+<div class="note" id="fstat"></div>
+</div>
+<p class="note">Energy costs only—servicing and battery wear aren't included. City/Highway toggles apply typical real-world adjustments; override with your trip computer for best accuracy.</p>
+<p class="note">Fuel prices: Servo Saver Public API, Service Victoria (CC BY 4.0), 24 hours delayed. Maps: OpenStreetMap contributors. Chargers: Open Charge Map.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>window.MAPS=1</script>
+<script>
+var $=function(i){return document.getElementById(i)};
+var ids=["car","grade","psrc","gap95","gap98","fuel","kwh","fee","kw","soc","tgt","cap","loss","eff","lpk"];
+var KEY="phev-calc-v2";
+var driveMode="mixed", lastPreset="denza";
+var MODES={
+  city:{ev:0.9,pet:1.08,label:"City (-10% EV, +8% petrol)"},
+  mixed:{ev:1,pet:1,label:"Mixed (base figures)"},
+  hwy:{ev:1.12,pet:0.95,label:"Highway (+12% EV, -5% petrol)"}
+};
+var hadCar=false,hadGrade=false;
+try{
+  var s=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem("phev-calc-v1")||"{}");
+  hadCar=s.car!==undefined;hadGrade=s.grade!==undefined;
+  ids.forEach(function(i){if(s[i]!==undefined)$(i).value=s[i]});
+  if(s.driveMode&&MODES[s.driveMode])driveMode=s.driveMode;
+  if(s.lastPreset)lastPreset=s.lastPreset;
+}catch(e){}
+var CARS={
+ denza:{grade:"91",cap:31.8,loss:10,eff:28,lpk:9.4,ac:11,note:"31.8 kWh battery, 11 kW AC max. Electric use (28) is an estimate; engine use (9.4) is from the ADR listing. Adjust to your trip computer."},
+ shark:{grade:"95",cap:29.58,loss:10,eff:21.2,lpk:7.9,ac:7,note:"29.58 kWh battery, 7 kW AC max. Electric use is claimed (21.2) and engine use is the claimed low-charge figure (7.9). Real-world is usually higher."},
+ ranger:{grade:"95",chk:1,cap:11.8,loss:10,eff:18.7,lpk:9.5,ac:3.5,note:"11.8 kWh usable battery, 3.5 kW AC max. Claimed electric use (18.7); depleted-battery fuel use (~9.5) is an estimate from local road tests."},
+ cannon:{grade:"91",cap:37.1,loss:10,eff:27,lpk:8.5,ac:6.6,note:"37.1 kWh battery, 6.6 kW AC max. Electric use (27) and depleted-battery engine use (8.5) are estimates; adjust to your trip computer."},
+ cannonhi4t:{grade:"91",chk:1,cap:33.1,loss:10,eff:28.8,lpk:8.5,ac:6.6,note:"33.1 kWh LFP battery, 6.6 kW AC max. Electric use (28.8) is derived from 115 km claimed range; engine use (8.5) is an estimate."},
+ sealion6:{grade:"95",cap:18.3,loss:10,eff:16.9,lpk:4.7,ac:6.6,note:"18.3 kWh battery, 6.6 kW AC max. Electric use claimed (16.9). Engine use is the claimed low-charge figure (4.7, or 5.5 on the AWD)."},
+ sealion6x:{grade:"95",cap:26.6,loss:10,eff:16.5,lpk:5.0,ac:6.6,note:"26.6 kWh battery, 6.6 kW AC max. Claimed electric use ranges 14.7 to 18.3 by variant and low-charge engine use 4.8 to 5.5, so these are middle figures."},
+ sealion8:{grade:"95",chk:1,cap:19,loss:10,eff:15.0,lpk:5.3,ac:6.6,note:"19 kWh battery, 6.6 kW AC max. Claimed electric use (15.0) and claimed low-charge engine use (5.3)."},
+ sealion8p:{grade:"95",chk:1,cap:35.6,loss:10,eff:19.9,lpk:6.3,ac:6.6,note:"35.6 kWh battery, 6.6 kW AC max. Claimed electric use (19.9) and claimed low-charge engine use (6.3)."},
+ outlander:{grade:"91",cap:22.7,loss:10,eff:21,lpk:8.1,ac:3.7,note:"22.7 kWh battery, slow AC charging (about 3.7 kW). Electric use (21) is an estimate from earlier models. Engine use 8.1 comes from the ADR listing."},
+ rav4:{grade:"91",chk:1,cap:22.7,loss:10,eff:19.1,lpk:4.8,ac:11,note:"22.7 kWh battery, 11 kW AC max (three-phase). Electric use is the WLTP figure (19.1). Engine use (4.8) was measured at launch with a depleted battery."},
+ haval:{grade:"91",cap:19.09,loss:10,eff:18.4,lpk:6.5,ac:6.6,note:"19.09 kWh battery, 6.6 kW AC max. Electric use claimed (18.4). Engine use (6.5) is an estimate."},
+ havalgt:{grade:"91",cap:35.4,loss:10,eff:20,lpk:6.5,ac:6.6,note:"35.4 kWh battery, 6.6 kW AC max. Electric use (20) and engine use (6.5) are estimates."},
+ havalh7:{grade:"91",chk:1,cap:33.7,loss:10,eff:24.6,lpk:6.2,ac:6.6,note:"33.7 kWh LFP battery, 6.6 kW AC max. Electric use (24.6) is derived from 137 km claimed range; engine use (6.2) is an estimate—adjust to your trip computer."},
+ tank300:{grade:"91",cap:37.1,loss:10,eff:32.2,lpk:8.3,ac:6.6,note:"37.1 kWh battery, up to 50 kW DC / 6.6 kW AC. Electric use (32.2) and low-charge engine use (8.3) reflect tested/published figures."},
+ tank500:{grade:"95",chk:1,cap:37.1,loss:10,eff:30.9,lpk:9.0,ac:6.6,note:"37.1 kWh battery, 6.6 kW AC max. Electric use (30.9) is derived from 120 km claimed range; depleted-battery engine use (9.0) is an estimate."},
+ jaecooj7:{grade:"95",chk:1,cap:18.3,loss:10,eff:15.9,lpk:5.5,ac:6.6,note:"18.3 kWh battery, 6.6 kW AC max. Claimed electric use (15.9); depleted-battery engine use (5.5) is an estimate."},
+ tiggo7:{grade:"91",chk:1,cap:18.3,loss:10,eff:16.3,lpk:5.5,ac:6.6,note:"18.3 kWh battery, 6.6 kW AC max. Electric use claimed (16.3). Engine use (5.5) is an estimate."},
+ tiggo8:{grade:"91",chk:1,cap:18.4,loss:10,eff:15.4,lpk:6.0,ac:6.6,note:"18.4 kWh battery, 6.6 kW AC max. Claimed electric use (15.4, NEDC); depleted-battery engine use (6.0) is an estimate."},
+ starray:{grade:"91",chk:1,cap:18.4,loss:10,eff:17,lpk:5.5,ac:6.6,note:"18.4 kWh battery, 6.6 kW AC max. Electric use (17) and engine use (5.5) are estimates."},
+ custom:{note:"Enter your own figures below."}
+};
+var PF=["cap","loss","eff","lpk"];
+function applyGrade(){var c=CARS[$("car").value];if(c.grade)$("grade").value=c.grade}
+var PRICES=null,nearPrice=null,nearName="",nearGrade="";
+var GC={"91":"U91","95":"P95","98":"P98"};
+function avgFor(g){return PRICES&&PRICES.avg&&PRICES.avg[GC[g]]}
+function fp(){var g=$("grade").value,src=PRICES?$("psrc").value:"own";
+  if(src==="avg"&&avgFor(g))return avgFor(g)/100;
+  if(src==="near"&&nearPrice&&nearGrade===g)return nearPrice/100;
+  return n("fuel")+(g==="95"?n("gap95")/100:g==="98"?n("gap98")/100:0)}
+function hav(a,b,c,d){var r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,z=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)*Math.sin(y/2);return 12742*Math.asin(Math.sqrt(z))}
+function fuelMap(c){
+  var g=$("grade").value,code=GC[g]||"U91",near=[];
+  PRICES.stations.forEach(function(s){var p=s.p&&s.p[code];if(p==null||s.la==null)return;var d=hav(c[0],c[1],s.la,s.lo);if(d<=6)near.push({s:s,p:p,d:d})});
+  near.sort(function(a,b){return a.p-b.p});
+  near.slice(0,40).forEach(function(x,i){
+    var s=x.s,d=document.createElement("div"),b=document.createElement("b"),br=PRICES.brands&&PRICES.brands[s.b];
+    b.textContent=(br&&s.n.indexOf(br)<0?br+" ":"")+s.n;d.appendChild(b);
+    var ad=document.createElement("div");ad.textContent=s.a;d.appendChild(ad);
+    var pl=document.createElement("div");pl.textContent=Object.keys(s.p).map(function(k){return k+" "+(s.p[k]/100).toFixed(2)}).join(" · ");d.appendChild(pl);
+    var u=document.createElement("div");u.className="note";u.textContent="Updated "+(s.u||"").slice(0,10)+" (24h delayed)";d.appendChild(u);
+    var a=document.createElement("a");a.href="https://www.google.com/maps/dir/?api=1&destination="+s.la+","+s.lo;a.target="_blank";a.rel="noopener";a.textContent="Directions";d.appendChild(a);
+    L.marker([s.la,s.lo],{icon:L.divIcon({className:"pin fuel pr"+(i===0?" best":""),html:(x.p/100).toFixed(2),iconSize:[48,24]})}).addTo(LAYER).bindPopup(d);
+  });
+  MAP.setView(c,13);
+  if(near.length){var b=near[0].s;nearPrice=near[0].p;nearGrade=g;nearName=b.n+" "+(nearPrice/100).toFixed(2);$("psrc").value="near";calc();
+    status(near.length+" stations with "+code+" prices within 6 km. Cheapest: "+b.n+" at $"+(nearPrice/100).toFixed(2)+"/L. The calculator now uses that price. Prices are 24 hours old.")}
+  else status("No "+code+" prices found within 6 km. Try a nearby suburb.");
+}
+function applyPreset(){applyGrade();
+  var k=$("car").value;
+  if(k!=="custom")lastPreset=k;
+  var c=CARS[k];
+  PF.forEach(function(f){if(c[f]!==undefined)$(f).value=c[f]});
+  $("resetCar").hidden=true;
+}
+function n(i){var v=parseFloat($(i).value);return isNaN(v)?0:v}
+function m(x){return "$"+x.toFixed(2)}
+function syncChips(){
+  document.querySelectorAll(".chips").forEach(function(g){
+    var val=parseFloat($(g.dataset.target).value);
+    g.querySelectorAll(".chip").forEach(function(b){
+      b.classList.toggle("active",Math.abs(parseFloat(b.dataset.val)-val)<0.005);
+    });
+  });
+  document.querySelectorAll("#driveMode button").forEach(function(b){
+    b.classList.toggle("active",b.dataset.mode===driveMode);
+  });
+}
+var prevW=[0,0],prevSave=0,prevKind="",raf=0;
+function animHero(kind,save,pw,qw){
+  var v=$("verdict"),calm=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
+  if(kind!==prevKind){v.classList.remove("pop");void v.offsetWidth;v.classList.add("pop");prevKind=kind}
+  var bs=v.querySelectorAll(".bar i");
+  if(bs.length===2&&!calm){bs[0].style.width=prevW[0]+"%";bs[1].style.width=prevW[1]+"%";void v.offsetWidth;bs[0].style.width=pw+"%";bs[1].style.width=qw+"%"}
+  prevW=[pw,qw];
+  var el=v.querySelector(".big"),to=Math.abs(save),from=prevSave;
+  prevSave=to;
+  if(el&&!calm){cancelAnimationFrame(raf);var t0=performance.now();(function step(t){var k=Math.min(1,(t-t0)/450),e=1-Math.pow(1-k,3);el.textContent="Save "+m(from+(to-from)*e);if(k<1)raf=requestAnimationFrame(step)})(t0)}
+}
+function calc(){
+  (function(){var c=CARS[$("car").value],g=$("grade").value,src=PRICES?$("psrc").value:"own",gp=g==="95"?n("gap95"):g==="98"?n("gap98"):0;
+  $("fuelnote").textContent=(c.grade?"This car takes "+({"91":"91 regular","95":"95 premium","98":"98 premium"})[c.grade]+(c.chk?" (unconfirmed, check your handbook). ":". "):"")+"Petrol price used: "+m(fp())+"/L"+(src==="avg"&&avgFor(g)?" (Victorian average, Servo Saver)":src==="near"&&nearPrice&&nearGrade===g?" (cheapest nearby: "+nearName+")":gp?" (91 price + "+gp+"c)":"")+"."+(PRICES?" Prices as of "+PRICES.generated.slice(0,10)+".":"")})();
+  ["soc","tgt"].forEach(function(i){$(i).style.setProperty("--p",$(i).value+"%")});
+  try{
+    var o={driveMode:driveMode,lastPreset:lastPreset};
+    ids.forEach(function(i){o[i]=$(i).value});
+    localStorage.setItem(KEY,JSON.stringify(o));
+  }catch(e){}
+  syncChips();
+  $("carnote").textContent=CARS[$("car").value].note;
+  $("socv").textContent=n("soc");$("tgtv").textContent=n("tgt");
+  var mm=MODES[driveMode];
+  var effAdj=n("eff")*mm.ev;
+  var lpkAdj=n("lpk")*mm.pet;
+  var pct=Math.max(0,n("tgt")-n("soc"));
+  var batt=n("cap")*pct/100;
+  var grid=batt/(1-Math.min(n("loss"),90)/100);
+  var cost=grid*n("kwh")+(batt>0?n("fee"):0);
+  var km=effAdj>0?batt/(effAdj/100):0;
+  var pet=km*lpkAdj/100*fp();
+  var v=$("verdict");
+  if(batt<=0||km<=0){
+    v.classList.remove("pump");prevKind="";prevW=[0,0];prevSave=0;
+    v.innerHTML='<div class="ic">🔌</div><b>Set your charge levels</b><span>Choose a target above your current battery level.</span>';
+    $("rows").innerHTML="";
+    return;
+  }
+  var save=pet-cost,mx=Math.max(cost,pet,.01);
+  var be=grid>0?(pet-n("fee"))/grid:0;
+  var beTxt=be>0?"Break-even: "+m(be)+"/kWh":"Session fee alone exceeds petrol cost";
+  var bars='<div class="bars"><div class="bar"><span class="t">Plug</span><i style="width:'+(cost/mx*62)+'%;background:var(--plug)"></i><em>'+m(cost)+'</em></div><div class="bar"><span class="t">Pump</span><i style="width:'+(pet/mx*62)+'%;background:var(--pump)"></i><em>'+m(pet)+'</em></div></div>';
+  if(save>=0){
+    v.classList.remove("pump");
+    v.innerHTML='<div class="ic">⚡</div><b>Plug in!</b><div class="big">Save '+m(save)+'</div><span>for the same '+km.toFixed(0)+' km on electric</span><div class="be-pill">'+beTxt+'</div>'+bars;
+  }else{
+    v.classList.add("pump");
+    v.innerHTML='<div class="ic">⛽</div><b>Use the engine</b><div class="big">Save '+m(-save)+'</div><span>by skipping this charge for '+km.toFixed(0)+' km</span><div class="be-pill">'+beTxt+'</div>'+bars;
+  }
+  animHero(save>=0?"plug":"pump",save,cost/mx*62,pet/mx*62);
+  var cac=CARS[$("car").value].ac;var pw=cac?Math.min(n("kw"),cac):n("kw");var hrs=pw>0?grid/pw:0;
+  var rows=[
+    ["Driving profile",mm.label],
+    ["Energy into battery",batt.toFixed(1)+" kWh"],
+    ["Energy from the grid",grid.toFixed(1)+" kWh"],
+    ["Electric range added",km.toFixed(0)+" km"],
+    ["Charging cost per km",(cost/km*100).toFixed(1)+" c"],
+    ["Petrol cost per km",(pet/km*100).toFixed(1)+" c"],
+    ["Break-even charging price",be>0?m(be)+"/kWh":"Fee > petrol"],
+    ["Approx. charge time",hrs>=1?Math.floor(hrs)+" h "+Math.round((hrs%1)*60)+" min":Math.round(hrs*60)+" min"]
+  ];
+  $("rows").innerHTML=rows.map(function(r){return "<tr><td>"+r[0]+"</td><td>"+r[1]+"</td></tr>"}).join("");
+}
+document.querySelectorAll(".chips .chip").forEach(function(b){
+  b.addEventListener("click",function(){
+    var target=b.parentElement.dataset.target;
+    $(target).value=b.dataset.val;
+    calc();
+  });
+});
+document.querySelectorAll("#driveMode button").forEach(function(b){
+  b.addEventListener("click",function(){
+    driveMode=b.dataset.mode;
+    calc();
+  });
+});
+$("resetCar").addEventListener("click",function(){
+  $("car").value=lastPreset;
+  applyPreset();
+  calc();
+});
+var MAP=null,LAYER=null,lastKind="charge",lastC=null;
+function qURL(kind,place){var q=kind==="fuel"?"petrol station":"EV charging station";return "https://www.google.com/maps/search/"+encodeURIComponent(q+(place?" near "+place:" near me"))}
+function status(t){$("fstat").textContent=t}
+function locate(cb){if(!navigator.geolocation){cb(null);return}navigator.geolocation.getCurrentPosition(function(p){cb([p.coords.latitude,p.coords.longitude])},function(){cb(null)},{timeout:10000})}
+function showMap(c,kind){
+  $("map").hidden=false;
+  if(!MAP){MAP=L.map("map");L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(MAP);LAYER=L.layerGroup().addTo(MAP)}
+  lastC=c;MAP.setView(c,14);LAYER.clearLayers();
+  L.circleMarker(c,{radius:8,color:"#0a6c8c",fillOpacity:.9}).addTo(LAYER).bindTooltip("Search centre");
+  if(kind==="fuel"&&PRICES){fuelMap(c);return}
+  var f=kind==="fuel"?'node["amenity"="fuel"]':'node["amenity"="charging_station"]';
+  var q="[out:json][timeout:20];"+f+"(around:6000,"+c[0]+","+c[1]+");out 80;";
+  status("Searching nearby…");
+  fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q)}).then(function(r){return r.json()}).then(function(j){
+    j.elements.forEach(function(e){
+      var t=e.tags||{},d=document.createElement("div"),b=document.createElement("b"),info=[];
+      b.textContent=t.name||t.brand||t.operator||(kind==="fuel"?"Petrol station":"Charging station");d.appendChild(b);
+      if(t.operator&&t.operator!==t.name)info.push(t.operator);
+      if(t.brand&&t.brand!==t.name&&t.brand!==t.operator)info.push(t.brand);
+      if(kind!=="fuel"){if(t.capacity)info.push(t.capacity+" bays");[["type2","Type 2"],["type2_combo","CCS"],["chademo","CHAdeMO"]].forEach(function(x){if(t["socket:"+x[0]])info.push(x[1])})}
+      if(t.opening_hours)info.push(t.opening_hours);
+      if(info.length){var p=document.createElement("div");p.textContent=info.join(" · ");d.appendChild(p)}
+      var a=document.createElement("a");a.href="https://www.google.com/maps/dir/?api=1&destination="+e.lat+","+e.lon;a.target="_blank";a.rel="noopener";a.textContent="Directions";d.appendChild(a);
+      L.marker([e.lat,e.lon],{icon:L.divIcon({className:"pin "+kind,html:kind==="fuel"?"⛽":"⚡",iconSize:[30,30]})}).addTo(LAYER).bindPopup(d);
+    });
+    status(j.elements.length?j.elements.length+" found within 6 km. Tap a pin for details. Prices aren't shown, so check the fuel price on the station's app or sign.":"Nothing found within 6 km. Try a nearby suburb.");
+  }).catch(function(){status("Couldn't load results. This needs an internet connection.")});
+}
+function find(kind,here){
+  lastKind=kind;$("plist").innerHTML="";var place=here?"":$("place").value.trim();
+  if(!(window.MAPS&&window.L)){window.open(qURL(kind,place),"_blank","noopener");status("Opened in your maps app.");return}
+  if(place){status("Finding that place…");
+    fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=au&q="+encodeURIComponent(place)).then(function(r){return r.json()}).then(function(j){if(!j.length){status("Couldn't find that place. Try adding the state.");return}if(j.length===1){showMap([+j[0].lat,+j[0].lon],kind);return}var pl=$("plist");status("Pick the right place:");j.forEach(function(x){var b=document.createElement("button");b.textContent=x.display_name;b.style.cssText="display:block;width:100%;text-align:left;margin-top:6px;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--text);font-size:.85rem;cursor:pointer";b.onclick=function(){pl.innerHTML="";$("place").value=x.display_name;showMap([+x.lat,+x.lon],kind)};pl.appendChild(b)})}).catch(function(){status("Search needs an internet connection.")});
+  }else{status("Getting your location…");locate(function(c){c?showMap(c,kind):status("Couldn't get your location. Type a suburb instead.")})}
+}
+$("bc").addEventListener("click",function(){find("charge",false)});
+$("bf").addEventListener("click",function(){find("fuel",false)});
+$("bh").addEventListener("click",function(){find(lastKind,true)});
+$("bo").addEventListener("click",function(){
+  var u="https://map.openchargemap.io/";
+  if(!window.MAPS){window.open(u,"_blank","noopener");status("Opened Open Charge Map in a new tab.");return}
+  var f=$("ocm");f.src=u+"?mode=embedded"+(lastC?"&latitude="+lastC[0]+"&longitude="+lastC[1]:"");f.hidden=false;f.scrollIntoView({behavior:"smooth"});
+  status("Open Charge Map's own map. Status and prices only show where networks or volunteers have reported them.");
+});
+$("place").addEventListener("keydown",function(e){if(e.key==="Enter")find(lastKind,false)});
+ids.forEach(function(i){$(i).addEventListener("input",calc)});
+$("car").addEventListener("change",function(){applyPreset();calc()});
+PF.forEach(function(k){$(k).addEventListener("input",function(){if($("car").value!=="custom"){lastPreset=$("car").value;$("car").value="custom";$("resetCar").hidden=false;calc()}})});
+if(!hadCar)applyPreset();else if(!hadGrade)applyGrade();
+calc();
+fetch("prices.json",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(!j||!j.stations||!j.avg)throw 0;PRICES=j;$("psrcw").hidden=false;calc()}).catch(function(){});
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+</script>
+</body>
+</html>
